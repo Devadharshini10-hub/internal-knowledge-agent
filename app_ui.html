@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>IntelliAgent — Internal Knowledge Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+/* ── THEME VARS ── */
+[data-theme="dark"]{
+  --bg:#0D1117;--surface:#161B25;--card:#1C2333;--card2:#222A3E;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --white:#E8EAF6;--muted:#6B7280;--lav:#8B95C9;
+  --shadow:rgba(0,0,0,0.4);
+}
+[data-theme="light"]{
+  --bg:#F3F4F8;--surface:#FFFFFF;--card:#F0F2F8;--card2:#E5E7EF;
+  --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.13);
+  --white:#1A1F36;--muted:#9CA3AF;--lav:#5B5FEF;
+  --shadow:rgba(0,0,0,0.1);
+}
+:root{
+  --indigo:#5B5FEF;--indigo-h:#4A4ECC;
+  --green:#00C98D;--amber:#F59E0B;--red:#EF4444;
+  --mono:'JetBrains Mono',monospace;
+}
+
+html,body{height:100%;}
+body{background:var(--bg);color:var(--white);font-family:'Inter',sans-serif;font-size:15px;line-height:1.6;display:flex;flex-direction:column;overflow:hidden;transition:background .2s,color .2s;}
+
+/* ════════════ LOGIN ════════════ */
+#login-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;align-items:center;justify-content:center;}
+.login-box{width:440px;background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:40px;display:flex;flex-direction:column;gap:22px;box-shadow:0 24px 64px var(--shadow);}
+.login-logo{display:flex;align-items:center;gap:10px;}
+.login-logo-dot{width:10px;height:10px;border-radius:50%;background:var(--green);animation:blink 2s infinite;}
+.login-logo-name{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.02em;}
+.login-title{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;}
+.login-sub{color:var(--muted);font-size:14px;margin-top:3px;}
+.login-field{display:flex;flex-direction:column;gap:6px;}
+.login-label{font-size:11px;color:var(--lav);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;}
+.login-input{background:var(--card);border:1px solid var(--border2);color:var(--white);font-family:'Inter',sans-serif;font-size:14px;padding:10px 14px;border-radius:8px;outline:none;transition:border-color .2s;}
+.login-input:focus{border-color:var(--indigo);}
+.role-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.role-card{border:1px solid var(--border2);border-radius:10px;padding:14px 16px;cursor:pointer;transition:all .15s;background:var(--card);display:flex;flex-direction:column;gap:6px;}
+.role-card:hover{border-color:rgba(91,95,239,0.4);}
+.role-card.selected{border-color:var(--indigo);background:rgba(91,95,239,0.08);}
+.role-card.manager-card.selected{border-color:var(--green);background:rgba(0,201,141,0.07);}
+.role-icon{font-size:22px;}
+.role-name{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:600;}
+.role-desc{font-size:11px;color:var(--muted);line-height:1.4;}
+.role-access{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
+.access-chip{font-size:10px;padding:2px 7px;border-radius:3px;font-family:var(--mono);}
+.access-chip.yes{background:rgba(0,201,141,0.12);color:var(--green);}
+.access-chip.no{background:rgba(239,68,68,0.08);color:var(--red);}
+.login-btn{background:var(--indigo);color:#fff;border:none;cursor:pointer;padding:12px;border-radius:8px;font-size:15px;font-weight:600;font-family:'Space Grotesk',sans-serif;transition:background .2s;}
+.login-btn:hover{background:var(--indigo-h);}
+.login-error{font-size:12px;color:var(--red);text-align:center;display:none;}
+
+/* ════════════ TOPBAR ════════════ */
+.topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 18px;height:52px;background:var(--surface);border-bottom:1px solid var(--border);z-index:10;}
+.topbar-left{display:flex;align-items:center;gap:10px;}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.logo-name{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700;letter-spacing:-0.02em;}
+.topbar-divider{color:var(--border2);font-size:16px;}
+.topbar-sub{font-size:12px;color:var(--muted);}
+.topbar-right{display:flex;align-items:center;gap:8px;}
+
+/* icon buttons */
+.icon-btn{width:32px;height:32px;border-radius:7px;border:1px solid var(--border2);background:var(--card);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .15s;}
+.icon-btn:hover{border-color:var(--border);color:var(--white);background:var(--card2);}
+.icon-btn.active{border-color:var(--indigo);color:var(--indigo);background:rgba(91,95,239,0.1);}
+
+.user-chip{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--border2);border-radius:100px;padding:3px 10px 3px 3px;}
+.user-avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:'Space Grotesk',sans-serif;color:#fff;}
+.user-avatar.employee{background:linear-gradient(135deg,var(--indigo),#9B59B6);}
+.user-avatar.manager{background:linear-gradient(135deg,#d97706,var(--green));}
+.user-info-name{font-size:12px;font-weight:500;}
+.user-role-badge{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:3px;}
+.user-role-badge.employee{background:rgba(91,95,239,0.15);color:var(--lav);}
+.user-role-badge.manager{background:rgba(0,201,141,0.12);color:var(--green);}
+.api-input{background:var(--card);border:1px solid var(--border2);color:var(--lav);font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:6px;width:180px;outline:none;transition:border-color .2s;}
+.api-input:focus{border-color:var(--indigo);}
+.status-pill{display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--border);border-radius:100px;padding:4px 11px;font-size:11px;font-family:var(--mono);cursor:pointer;}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);transition:background .3s;}
+.status-dot.online{background:var(--green);}
+.status-dot.offline{background:var(--red);}
+#status-text{color:var(--muted);}
+#status-text.online{color:var(--green);}
+#status-text.offline{color:var(--red);}
+.logout-btn{background:none;border:1px solid var(--border2);color:var(--muted);padding:4px 11px;border-radius:6px;cursor:pointer;font-size:12px;font-family:'Inter',sans-serif;transition:all .15s;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+
+/* ════════════ LAYOUT ════════════ */
+.main{flex:1;display:flex;overflow:hidden;}
+
+/* ════════════ LEFT SIDEBAR ════════════ */
+.sidebar{width:248px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;transition:width .2s;}
+.sidebar.collapsed{width:0;}
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
+.stab{flex:1;padding:9px 0;text-align:center;font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;font-family:'Space Grotesk',sans-serif;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;}
+.stab.active{color:var(--white);border-bottom-color:var(--indigo);}
+.stab:hover:not(.active){color:var(--lav);}
+.sidebar-panel{flex:1;overflow-y:auto;display:none;flex-direction:column;}
+.sidebar-panel.active{display:flex;}
+.sidebar-panel::-webkit-scrollbar{width:3px;}
+.sidebar-panel::-webkit-scrollbar-thumb{background:var(--border2);}
+.sp-section{padding:13px;border-bottom:1px solid var(--border);}
+.sp-title{font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-family:'Space Grotesk',sans-serif;}
+
+/* suggestions */
+.suggestion{width:100%;text-align:left;padding:8px 10px;cursor:pointer;background:var(--card);border:1px solid var(--border);border-radius:7px;color:var(--lav);font-size:12px;font-family:'Inter',sans-serif;transition:all .15s;margin-bottom:5px;display:flex;align-items:flex-start;gap:7px;}
+.suggestion:hover:not(.locked){background:var(--card2);border-color:rgba(91,95,239,0.3);color:var(--white);}
+.suggestion.locked{opacity:.6;cursor:not-allowed;}
+.sug-icon{flex-shrink:0;font-size:13px;margin-top:1px;}
+.sug-route{font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:3px;margin-top:3px;display:inline-block;}
+.sug-route.action{background:rgba(0,201,141,0.12);color:var(--green);}
+.sug-route.lookup{background:rgba(91,95,239,0.12);color:var(--lav);}
+.sug-lock{font-size:9px;color:var(--red);margin-top:2px;}
+
+/* history */
+.hist-search{width:100%;background:var(--card);border:1px solid var(--border2);color:var(--white);font-family:'Inter',sans-serif;font-size:12px;padding:7px 10px;border-radius:7px;outline:none;margin-bottom:8px;}
+.hist-search::placeholder{color:var(--muted);}
+.hist-search:focus{border-color:var(--indigo);}
+.history-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;padding:24px;text-align:center;}
+.history-empty-icon{font-size:28px;}
+.hist-item{padding:10px 13px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;display:flex;flex-direction:column;gap:4px;position:relative;}
+.hist-item:hover{background:var(--card);}
+.hist-q{font-size:12px;color:var(--white);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:22px;}
+.hist-meta{display:flex;gap:6px;align-items:center;}
+.hist-time{font-size:10px;color:var(--muted);font-family:var(--mono);}
+.hist-ms{font-size:10px;color:var(--muted);font-family:var(--mono);}
+.hist-route{font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:3px;}
+.hist-route.action{background:rgba(0,201,141,0.1);color:var(--green);}
+.hist-route.lookup{background:rgba(91,95,239,0.1);color:var(--lav);}
+.hist-route.blocked{background:rgba(239,68,68,0.1);color:var(--red);}
+.hist-star{position:absolute;top:10px;right:10px;background:none;border:none;cursor:pointer;font-size:12px;color:var(--muted);transition:color .15s;padding:2px;}
+.hist-star:hover,.hist-star.starred{color:var(--amber);}
+.hist-clear{margin:8px 13px;background:none;border:1px solid var(--border2);color:var(--muted);width:calc(100% - 26px);padding:6px;border-radius:6px;cursor:pointer;font-size:11px;font-family:'Inter',sans-serif;transition:all .15s;}
+.hist-clear:hover{border-color:var(--red);color:var(--red);}
+
+/* tickets */
+.ticket-card{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 11px;margin-bottom:5px;font-size:12px;cursor:pointer;transition:border-color .15s;}
+.ticket-card:hover{border-color:rgba(91,95,239,0.3);}
+.ticket-card:last-child{margin-bottom:0;}
+.ticket-id{font-family:var(--mono);font-size:11px;color:var(--indigo);font-weight:500;}
+.ticket-summary{color:var(--lav);font-size:11px;margin:2px 0;line-height:1.4;}
+.ticket-meta{display:flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.badge{font-size:9px;padding:2px 6px;border-radius:3px;font-family:var(--mono);font-weight:500;}
+.badge.status-ip{background:rgba(91,95,239,0.15);color:var(--lav);}
+.badge.status-open{background:rgba(245,158,11,0.12);color:var(--amber);}
+.badge.status-done{background:rgba(0,201,141,0.12);color:var(--green);}
+.badge.pri-h{color:var(--red);}
+.badge.pri-m{color:var(--amber);}
+.badge.pri-l{color:var(--green);}
+.oncall-card{background:var(--card);border:1px solid rgba(0,201,141,0.2);border-radius:7px;padding:9px 11px;display:flex;align-items:center;gap:9px;}
+.oncall-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--indigo),var(--green));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;}
+.oncall-name{font-size:12px;font-weight:500;}
+.oncall-label{font-size:10px;color:var(--green);}
+
+/* kb viewer */
+.kb-content{font-family:var(--mono);font-size:11px;color:var(--lav);line-height:1.8;background:var(--card);border:1px solid var(--border);border-radius:7px;padding:10px 12px;white-space:pre-wrap;word-break:break-all;}
+.kb-tag{display:inline-flex;align-items:center;gap:5px;background:rgba(91,95,239,0.1);border:1px solid rgba(91,95,239,0.2);border-radius:4px;padding:2px 8px;font-size:10px;color:var(--lav);font-family:var(--mono);margin-bottom:6px;}
+
+/* ════════════ CHAT ════════════ */
+.chat-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:18px;scroll-behavior:smooth;}
+.messages::-webkit-scrollbar{width:4px;}
+.messages::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* Welcome */
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;gap:12px;}
+.welcome-icon{font-size:44px;}
+.welcome h2{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600;letter-spacing:-0.02em;}
+.welcome p{color:var(--muted);font-size:13px;max-width:360px;line-height:1.7;}
+.welcome-chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:8px;}
+.welcome-chip{background:var(--card);border:1px solid var(--border2);border-radius:20px;padding:6px 14px;font-size:12px;color:var(--lav);cursor:pointer;transition:all .15s;}
+.welcome-chip:hover{border-color:rgba(91,95,239,0.4);color:var(--white);}
+
+/* Messages */
+.msg-row{display:flex;gap:10px;align-items:flex-start;animation:msgIn .15s ease;}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg-row.user{flex-direction:row-reverse;}
+.msg-avatar{width:30px;height:30px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:'Space Grotesk',sans-serif;}
+.msg-avatar.agent{background:linear-gradient(135deg,#5B5FEF,#00C98D);color:#fff;}
+.msg-avatar.user-employee{background:linear-gradient(135deg,var(--indigo),#9B59B6);color:#fff;}
+.msg-avatar.user-manager{background:linear-gradient(135deg,#d97706,#059669);color:#fff;}
+.msg-body{max-width:75%;display:flex;flex-direction:column;gap:6px;}
+.msg-row.user .msg-body{align-items:flex-end;}
+.msg-bubble{padding:11px 15px;border-radius:12px;font-size:14px;line-height:1.65;word-break:break-word;}
+.msg-bubble.agent{background:var(--card);border:1px solid var(--border);border-top-left-radius:3px;}
+.msg-bubble.user{background:var(--indigo);color:#fff;border-top-right-radius:3px;}
+.msg-bubble.user.manager{background:linear-gradient(135deg,#b45309,#059669);}
+.msg-bubble.blocked{background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);color:var(--red);border-top-left-radius:3px;font-size:13px;}
+.msg-bubble.error{background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);color:var(--red);border-top-left-radius:3px;}
+
+/* meta tags */
+.msg-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+.meta-tag{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;}
+.meta-tag.route-action{background:rgba(0,201,141,0.1);color:var(--green);border:1px solid rgba(0,201,141,0.2);}
+.meta-tag.route-lookup{background:rgba(91,95,239,0.1);color:var(--lav);border:1px solid rgba(91,95,239,0.2);}
+.meta-tag.verified{background:rgba(0,201,141,0.08);color:var(--green);border:1px solid rgba(0,201,141,0.15);}
+.meta-tag.unverified{background:rgba(239,68,68,0.08);color:var(--red);border:1px solid rgba(239,68,68,0.15);}
+.meta-tag.pii{background:rgba(245,158,11,0.08);color:var(--amber);border:1px solid rgba(245,158,11,0.15);}
+.meta-tag.tool{background:rgba(91,95,239,0.1);color:var(--lav);border:1px solid rgba(91,95,239,0.2);}
+.meta-tag.retry{background:rgba(245,158,11,0.08);color:var(--amber);border:1px solid rgba(245,158,11,0.15);}
+.meta-tag.role-emp{background:rgba(91,95,239,0.1);color:var(--lav);border:1px solid rgba(91,95,239,0.2);}
+.meta-tag.role-mgr{background:rgba(0,201,141,0.1);color:var(--green);border:1px solid rgba(0,201,141,0.2);}
+.meta-tag.ms{background:var(--card2);color:var(--muted);border:1px solid var(--border);}
+.msg-actions{display:flex;gap:5px;}
+.msg-action-btn{background:none;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:11px;padding:2px 8px;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s;}
+.msg-action-btn:hover{border-color:var(--border2);color:var(--white);}
+.msg-action-btn.copied{color:var(--green);border-color:rgba(0,201,141,0.3);}
+
+/* Pipeline trace */
+.pipeline-trace{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
+.pipeline-trace-title{font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px;font-family:'Space Grotesk',sans-serif;}
+.trace-steps{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.trace-step{display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10px;padding:3px 9px;border-radius:4px;}
+.trace-step.router{background:rgba(91,95,239,0.1);color:var(--lav);border:1px solid rgba(91,95,239,0.2);}
+.trace-step.retrieval{background:rgba(91,95,239,0.1);color:var(--lav);border:1px solid rgba(91,95,239,0.2);}
+.trace-step.tool{background:rgba(0,201,141,0.1);color:var(--green);border:1px solid rgba(0,201,141,0.2);}
+.trace-step.synthesizer{background:rgba(245,158,11,0.08);color:var(--amber);border:1px solid rgba(245,158,11,0.2);}
+.trace-step.verifier-pass{background:rgba(0,201,141,0.08);color:var(--green);border:1px solid rgba(0,201,141,0.2);}
+.trace-step.verifier-fail{background:rgba(239,68,68,0.08);color:var(--red);border:1px solid rgba(239,68,68,0.2);}
+.trace-arrow{color:var(--muted);font-size:10px;}
+
+/* Verifier issues */
+.verifier-issues{background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.15);border-radius:6px;padding:8px 10px;margin-top:4px;}
+.verifier-issues-title{font-size:10px;color:var(--red);font-weight:600;margin-bottom:4px;font-family:'Space Grotesk',sans-serif;}
+.verifier-issue-item{font-size:11px;color:var(--muted);font-family:var(--mono);padding:2px 0;line-height:1.5;}
+
+/* Sources */
+.sources-toggle{font-size:11px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:none;border:none;font-family:'Inter',sans-serif;transition:color .2s;padding:0;}
+.sources-toggle:hover{color:var(--lav);}
+.sources-list{display:none;margin-top:5px;flex-direction:column;gap:3px;}
+.sources-list.open{display:flex;}
+.source-item{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:5px 9px;font-size:11px;font-family:var(--mono);color:var(--muted);line-height:1.5;}
+.source-line{color:var(--indigo);margin-right:5px;}
+
+/* Typing */
+.typing{display:flex;align-items:center;gap:4px;padding:8px 12px;}
+.typing span{width:6px;height:6px;border-radius:50%;background:var(--lav);animation:bounce 1.2s infinite;}
+.typing span:nth-child(2){animation-delay:.2s;}
+.typing span:nth-child(3){animation-delay:.4s;}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Date divider */
+.date-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;}
+.date-divider::before,.date-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ════════════ INPUT ════════════ */
+.input-area{flex-shrink:0;padding:12px 18px;background:var(--surface);border-top:1px solid var(--border);}
+.input-row{display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:8px 12px;transition:border-color .2s;}
+.input-row:focus-within{border-color:var(--indigo);}
+#question-input{flex:1;background:none;border:none;outline:none;color:var(--white);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5;resize:none;max-height:100px;min-height:22px;}
+#question-input::placeholder{color:var(--muted);}
+.input-actions{display:flex;gap:6px;align-items:center;}
+.send-btn{width:32px;height:32px;border-radius:7px;flex-shrink:0;background:var(--indigo);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s;color:#fff;font-size:14px;}
+.send-btn:hover:not(:disabled){background:var(--indigo-h);}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;}
+.char-count{font-size:10px;color:var(--muted);font-family:var(--mono);}
+.input-hint{font-size:11px;color:var(--muted);margin-top:6px;text-align:center;}
+
+/* ════════════ RIGHT PANEL ════════════ */
+.right-panel{width:210px;flex-shrink:0;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;transition:width .2s;}
+.right-panel.collapsed{width:0;overflow:hidden;}
+.right-panel::-webkit-scrollbar{width:3px;}
+.right-panel::-webkit-scrollbar-thumb{background:var(--border2);}
+.rp-section{padding:13px;border-bottom:1px solid var(--border);}
+.rp-title{font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-family:'Space Grotesk',sans-serif;}
+.access-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:12px;}
+.access-row:last-child{margin-bottom:0;}
+.access-label{color:var(--lav);}
+.access-val{font-size:10px;font-family:var(--mono);padding:2px 6px;border-radius:3px;}
+.access-val.yes{background:rgba(0,201,141,0.1);color:var(--green);}
+.access-val.no{background:rgba(239,68,68,0.08);color:var(--red);}
+.perm-item{display:flex;align-items:flex-start;gap:6px;margin-bottom:7px;font-size:12px;color:var(--lav);line-height:1.4;}
+.perm-item:last-child{margin-bottom:0;}
+.stat-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:12px;}
+.stat-row:last-child{margin-bottom:0;}
+.stat-label{color:var(--muted);}
+.stat-val{color:var(--white);font-family:var(--mono);font-size:12px;}
+
+/* Response time chart */
+.rt-bars{display:flex;align-items:flex-end;gap:3px;height:36px;margin-top:6px;}
+.rt-bar{flex:1;background:rgba(91,95,239,0.3);border-radius:2px 2px 0 0;min-height:2px;transition:height .3s;}
+.rt-bar:hover{background:rgba(91,95,239,0.6);}
+.rt-avg{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono);}
+
+/* Export modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:28px;width:400px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 64px var(--shadow);}
+.modal-title{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.02em;}
+.modal-sub{font-size:13px;color:var(--muted);}
+.modal-options{display:flex;flex-direction:column;gap:10px;}
+.modal-option{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border2);border-radius:9px;padding:12px 16px;cursor:pointer;transition:border-color .15s;}
+.modal-option:hover{border-color:rgba(91,95,239,0.4);}
+.modal-option-icon{font-size:22px;}
+.modal-option-name{font-size:14px;font-weight:500;font-family:'Space Grotesk',sans-serif;}
+.modal-option-desc{font-size:12px;color:var(--muted);}
+.modal-close{background:none;border:1px solid var(--border2);color:var(--muted);padding:8px;border-radius:7px;cursor:pointer;font-family:'Inter',sans-serif;font-size:13px;transition:all .15s;}
+.modal-close:hover{border-color:var(--border);color:var(--white);}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--card2);border:1px solid var(--border2);color:var(--white);padding:10px 20px;border-radius:8px;font-size:13px;z-index:300;transition:transform .25s ease;box-shadow:0 8px 24px var(--shadow);}
+.toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- ════════════ LOGIN ════════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-dot"></div>
+      <span class="login-logo-name">IntelliAgent</span>
+    </div>
+    <div>
+      <div class="login-title">Sign in to your workspace</div>
+      <div class="login-sub">Internal Knowledge Agent — powered by LangGraph + Groq</div>
+    </div>
+    <div class="login-field">
+      <label class="login-label">Your Name</label>
+      <input class="login-input" id="login-name" placeholder="e.g. Hema M" autocomplete="off"/>
+    </div>
+    <div class="login-field">
+      <label class="login-label">Select Role</label>
+      <div class="role-picker">
+        <div class="role-card" id="role-employee" onclick="selectRole('employee')">
+          <div class="role-icon">👤</div>
+          <div class="role-name">Employee</div>
+          <div class="role-desc">Access policies and general docs</div>
+          <div class="role-access">
+            <span class="access-chip yes">Policies</span>
+            <span class="access-chip yes">Tickets</span>
+            <span class="access-chip no">PII</span>
+            <span class="access-chip no">On-Call</span>
+          </div>
+        </div>
+        <div class="role-card manager-card" id="role-manager" onclick="selectRole('manager')">
+          <div class="role-icon">🏆</div>
+          <div class="role-name">Manager</div>
+          <div class="role-desc">Full access — PII, on-call &amp; all data</div>
+          <div class="role-access">
+            <span class="access-chip yes">PII</span>
+            <span class="access-chip yes">On-Call</span>
+            <span class="access-chip yes">Contacts</span>
+            <span class="access-chip yes">All Tickets</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="login-error" id="login-error">Please enter your name and select a role.</div>
+    <button class="login-btn" onclick="doLogin()">Enter Workspace →</button>
+  </div>
+</div>
+
+<!-- ════════════ TOPBAR ════════════ -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-dot"></div>
+    <span class="logo-name">IntelliAgent</span>
+    <span class="topbar-divider">|</span>
+    <span class="topbar-sub">Internal Knowledge Agent</span>
+  </div>
+  <div class="topbar-right">
+    <input class="api-input" id="api-base" value="http://127.0.0.1:8000" title="Backend URL"/>
+    <div class="user-chip" id="user-chip" style="display:none;">
+      <div class="user-avatar" id="topbar-avatar">?</div>
+      <span class="user-info-name" id="topbar-name">–</span>
+      <span class="user-role-badge" id="topbar-role">–</span>
+    </div>
+    <div class="status-pill" onclick="checkHealth()" title="Click to test connection">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">checking…</span>
+    </div>
+    <button class="icon-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle light/dark">🌙</button>
+    <button class="icon-btn" onclick="openExport()" title="Export chat">⬇</button>
+    <button class="icon-btn" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+    <button class="icon-btn" onclick="toggleRightPanel()" title="Toggle info panel">⊞</button>
+    <button class="logout-btn" onclick="doLogout()">Sign out</button>
+  </div>
+</div>
+
+<!-- ════════════ MAIN ════════════ -->
+<div class="main">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-tabs">
+      <div class="stab active" onclick="switchTab('suggestions')">Ask</div>
+      <div class="stab" onclick="switchTab('tickets')">Tickets</div>
+      <div class="stab" onclick="switchTab('history')">History</div>
+      <div class="stab" onclick="switchTab('kb')">KB</div>
+    </div>
+
+    <!-- SUGGESTIONS -->
+    <div class="sidebar-panel active" id="panel-suggestions">
+      <div class="sp-section">
+        <div class="sp-title">Quick Ask</div>
+        <button class="suggestion" onclick="sendSuggestion('What is our remote work policy?')">
+          <span class="sug-icon">📋</span>
+          <div><div>Remote work policy?</div><span class="sug-route lookup">lookup</span></div>
+        </button>
+        <button class="suggestion" onclick="sendSuggestion('How does deployment work?')">
+          <span class="sug-icon">🚀</span>
+          <div><div>How does deployment work?</div><span class="sug-route lookup">lookup</span></div>
+        </button>
+        <button class="suggestion" onclick="sendSuggestion('How do I get GitHub access for onboarding?')">
+          <span class="sug-icon">🔐</span>
+          <div><div>How do I get GitHub access?</div><span class="sug-route lookup">lookup</span></div>
+        </button>
+        <button class="suggestion" onclick="sendSuggestion('What\\'s the status of JIRA-101?')">
+          <span class="sug-icon">🎫</span>
+          <div><div>Status of JIRA-101?</div><span class="sug-route action">action</span></div>
+        </button>
+        <button class="suggestion" id="sug-oncall" onclick="handleLockedSuggestion(this,'Who is on call today?','manager')">
+          <span class="sug-icon">📞</span>
+          <div><div>Who is on call today?</div><span class="sug-route action">action</span><div class="sug-lock" id="lock-oncall">🔒 Manager only</div></div>
+        </button>
+        <button class="suggestion" onclick="sendSuggestion('What\\'s the status of JIRA-102?')">
+          <span class="sug-icon">🎫</span>
+          <div><div>Status of JIRA-102?</div><span class="sug-route action">action</span></div>
+        </button>
+        <button class="suggestion" id="sug-contact" onclick="handleLockedSuggestion(this,'What is the IT support contact details?','manager')">
+          <span class="sug-icon">📧</span>
+          <div><div>IT support contacts?</div><span class="sug-route lookup">lookup</span><div class="sug-lock" id="lock-contact">🔒 Manager only (PII)</div></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- TICKETS -->
+    <div class="sidebar-panel" id="panel-tickets">
+      <div class="sp-section">
+        <div class="sp-title">Live Tickets</div>
+        <div class="ticket-card" onclick="sendSuggestion('What\\'s the status of JIRA-101?')">
+          <div class="ticket-id">JIRA-101</div>
+          <div class="ticket-summary">Fix login timeout bug in auth service</div>
+          <div class="ticket-meta"><span class="badge status-ip">In Progress</span><span class="badge pri-h">● High</span><span style="font-size:10px;color:var(--muted)">Hema M</span></div>
+        </div>
+        <div class="ticket-card" onclick="sendSuggestion('What\\'s the status of JIRA-102?')">
+          <div class="ticket-id">JIRA-102</div>
+          <div class="ticket-summary">Add pagination to ticket list API</div>
+          <div class="ticket-meta"><span class="badge status-open">Open</span><span class="badge pri-m">● Medium</span><span style="font-size:10px;color:var(--muted)">Rohidh S</span></div>
+        </div>
+        <div class="ticket-card" onclick="sendSuggestion('What\\'s the status of JIRA-103?')">
+          <div class="ticket-id">JIRA-103</div>
+          <div class="ticket-summary">Update README with deployment steps</div>
+          <div class="ticket-meta"><span class="badge status-done">Done</span><span class="badge pri-l">● Low</span><span style="font-size:10px;color:var(--muted)">Dharshini</span></div>
+        </div>
+      </div>
+      <div class="sp-section">
+        <div class="sp-title">On Call Now</div>
+        <div id="oncall-visible">
+          <div class="oncall-card">
+            <div class="oncall-avatar">HM</div>
+            <div><div class="oncall-name">Hema M</div><div class="oncall-label">● On Call Today</div></div>
+          </div>
+        </div>
+        <div id="oncall-hidden" style="display:none;font-size:12px;color:var(--muted);padding:8px;background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.15);border-radius:7px;">🔒 On-call visible to managers only</div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="sidebar-panel" id="panel-history">
+      <div style="padding:10px 13px 4px;">
+        <input class="hist-search" id="hist-search" placeholder="🔍  Search history…" oninput="filterHistory()"/>
+      </div>
+      <div id="history-empty" class="history-empty">
+        <div class="history-empty-icon">🕐</div>
+        <div>No history yet</div>
+        <div style="font-size:11px;color:var(--muted);">Questions appear here</div>
+      </div>
+      <div id="history-list" style="flex:1;overflow-y:auto;display:none;"></div>
+      <button class="hist-clear" id="hist-clear-btn" style="display:none;" onclick="clearHistory()">🗑 Clear all history</button>
+    </div>
+
+    <!-- KNOWLEDGE BASE -->
+    <div class="sidebar-panel" id="panel-kb">
+      <div class="sp-section">
+        <div class="sp-title">Knowledge Base</div>
+        <div class="kb-tag">📄 docs.txt · 7 entries</div>
+        <div class="kb-content" id="kb-content">Our company uses FastAPI for backend services.
+Deployment happens via Docker and Kubernetes.
+HR policy allows 2 remote work days per week.
+Onboarding requires GitHub access approval.
+The engineering team uses GitHub Actions for CI/CD.
+Support tickets are handled through Slack channels.
+IT support can be reached at it-support@company.com or 555-867-5309.</div>
+      </div>
+      <div class="sp-section">
+        <div class="sp-title">Index Stats</div>
+        <div style="font-size:12px;color:var(--lav);line-height:1.9;">
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Documents</span><span style="font-family:var(--mono)">7</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Model</span><span style="font-family:var(--mono);font-size:10px">all-MiniLM-L6</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Index</span><span style="font-family:var(--mono)">FAISS L2</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Threshold</span><span style="font-family:var(--mono)">1.2</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT AREA -->
+  <div class="chat-area">
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon" id="welcome-icon">🤖</div>
+        <h2 id="welcome-title">Internal Knowledge Agent</h2>
+        <p id="welcome-desc">Sign in to get started</p>
+        <div class="welcome-chips" id="welcome-chips"></div>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-row">
+        <textarea id="question-input" rows="1" placeholder="Ask about policies, tickets, on-call schedules…" onkeydown="handleKey(event)" oninput="onInputChange(this)"></textarea>
+        <div class="input-actions">
+          <span class="char-count" id="char-count"></span>
+          <button class="send-btn" id="send-btn" onclick="sendMessage()" title="Send (Enter)">▶</button>
+        </div>
+      </div>
+      <div class="input-hint">Backend: <span id="hint-url">http://127.0.0.1:8000</span> · Run <code style="font-family:var(--mono);font-size:10px;">uvicorn api:app --reload</code></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel" id="right-panel">
+    <div class="rp-section">
+      <div class="rp-title">Your Access</div>
+      <div class="access-row"><span class="access-label">Role</span><span class="access-val yes" id="rp-role">–</span></div>
+      <div class="access-row"><span class="access-label">Policies</span><span class="access-val yes">✓</span></div>
+      <div class="access-row"><span class="access-label">Docs</span><span class="access-val yes">✓</span></div>
+      <div class="access-row"><span class="access-label">PII Data</span><span class="access-val" id="rp-pii">–</span></div>
+      <div class="access-row"><span class="access-label">On-Call</span><span class="access-val" id="rp-oncall">–</span></div>
+      <div class="access-row"><span class="access-label">All Tickets</span><span class="access-val yes">✓</span></div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-title">Permissions</div>
+      <div id="rp-perms"></div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-title">Session Stats</div>
+      <div class="stat-row"><span class="stat-label">Questions</span><span class="stat-val" id="stat-count">0</span></div>
+      <div class="stat-row"><span class="stat-label">Blocked</span><span class="stat-val" id="stat-blocked">0</span></div>
+      <div class="stat-row"><span class="stat-label">Lookups</span><span class="stat-val" id="stat-lookup">0</span></div>
+      <div class="stat-row"><span class="stat-label">Actions</span><span class="stat-val" id="stat-action">0</span></div>
+      <div class="stat-row"><span class="stat-label">Starred</span><span class="stat-val" id="stat-starred">0</span></div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-title">Response Times (ms)</div>
+      <div class="rt-bars" id="rt-bars"><div style="font-size:11px;color:var(--muted);align-self:center;">No data yet</div></div>
+      <div class="rt-avg" id="rt-avg"></div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-title">Agent Stack</div>
+      <div style="font-size:11px;color:var(--muted);line-height:2;font-family:var(--mono);">
+        LLM: llama-3.1-8b<br/>
+        Embed: all-MiniLM<br/>
+        Vector: FAISS<br/>
+        Graph: LangGraph<br/>
+        API: FastAPI
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <div class="modal-title">Export Conversation</div>
+    <div class="modal-sub">Choose a format to download your chat history</div>
+    <div class="modal-options">
+      <div class="modal-option" onclick="exportChat('json')">
+        <div class="modal-option-icon">📄</div>
+        <div><div class="modal-option-name">JSON</div><div class="modal-option-desc">Full structured data with all metadata</div></div>
+      </div>
+      <div class="modal-option" onclick="exportChat('txt')">
+        <div class="modal-option-icon">📝</div>
+        <div><div class="modal-option-name">Plain Text</div><div class="modal-option-desc">Clean Q&A transcript</div></div>
+      </div>
+      <div class="modal-option" onclick="exportChat('md')">
+        <div class="modal-option-icon">📋</div>
+        <div><div class="modal-option-name">Markdown</div><div class="modal-option-desc">Formatted report with tags and sources</div></div>
+      </div>
+    </div>
+    <button class="modal-close" onclick="closeExport()">Cancel</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════ STATE ══════════════════
+let currentUser = null;
+let isLoading = false;
+let history = [];
+let responseTimes = [];
+let stats = {count:0, blocked:0, lookup:0, action:0, starred:0};
+let selectedRole = null;
+let isDark = true;
+let sidebarOpen = true;
+let rightOpen = true;
+
+const ROLES = {
+  employee:{
+    authorized:false, canSeeOnCall:false, canSeePII:false,
+    blockedTopics:['on call','on-call','oncall','it support','contact','phone','email address'],
+    label:'Employee',
+    perms:[
+      {i:'✅',t:'Company policies & processes'},
+      {i:'✅',t:'Docs & how-to guides'},
+      {i:'✅',t:'Ticket status lookup'},
+      {i:'🔒',t:'PII (emails/phones) — redacted'},
+      {i:'🔒',t:'On-call schedule — restricted'},
+    ]
+  },
+  manager:{
+    authorized:true, canSeeOnCall:true, canSeePII:true,
+    blockedTopics:[],
+    label:'Manager',
+    perms:[
+      {i:'✅',t:'Company policies & processes'},
+      {i:'✅',t:'Docs & how-to guides'},
+      {i:'✅',t:'Ticket status lookup'},
+      {i:'✅',t:'PII (emails/phones) — visible'},
+      {i:'✅',t:'On-call schedule — full access'},
+    ]
+  }
+};
+
+// ══════════════════ LOGIN ══════════════════
+function selectRole(r){
+  selectedRole=r;
+  document.getElementById('role-employee').classList.toggle('selected',r==='employee');
+  document.getElementById('role-manager').classList.toggle('selected',r==='manager');
+}
+function doLogin(){
+  const name=document.getElementById('login-name').value.trim();
+  const err=document.getElementById('login-error');
+  if(!name||!selectedRole){err.style.display='block';return;}
+  err.style.display='none';
+  currentUser={name,role:selectedRole};
+  document.getElementById('login-screen').style.display='none';
+  initApp();
+}
+function doLogout(){
+  currentUser=null;selectedRole=null;isLoading=false;
+  history=[];responseTimes=[];stats={count:0,blocked:0,lookup:0,action:0,starred:0};
+  document.getElementById('login-name').value='';
+  ['role-employee','role-manager'].forEach(id=>document.getElementById(id).classList.remove('selected'));
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('messages').innerHTML='<div class="welcome" id="welcome"><div class="welcome-icon">🤖</div><h2>IntelliAgent</h2><p>Sign in to get started</p></div>';
+  renderHistory(); updateStats(); updateRTChart();
+}
+document.getElementById('login-name').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+// ══════════════════ INIT ══════════════════
+function initApp(){
+  const {name,role}=currentUser;
+  const rd=ROLES[role];
+  const initials=name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+
+  // topbar
+  const av=document.getElementById('topbar-avatar');
+  av.textContent=initials; av.className=`user-avatar ${role}`;
+  document.getElementById('topbar-name').textContent=name;
+  const rb=document.getElementById('topbar-role');
+  rb.textContent=rd.label; rb.className=`user-role-badge ${role}`;
+  document.getElementById('user-chip').style.display='flex';
+
+  // right panel
+  document.getElementById('rp-role').textContent=rd.label;
+  document.getElementById('rp-pii').textContent=rd.canSeePII?'✓':'✗';
+  document.getElementById('rp-pii').className=`access-val ${rd.canSeePII?'yes':'no'}`;
+  document.getElementById('rp-oncall').textContent=rd.canSeeOnCall?'✓':'✗';
+  document.getElementById('rp-oncall').className=`access-val ${rd.canSeeOnCall?'yes':'no'}`;
+  document.getElementById('rp-perms').innerHTML=rd.perms.map(p=>`<div class="perm-item"><span>${p.i}</span><span>${p.t}</span></div>`).join('');
+
+  // on-call visibility
+  document.getElementById('oncall-visible').style.display=rd.canSeeOnCall?'block':'none';
+  document.getElementById('oncall-hidden').style.display=rd.canSeeOnCall?'none':'block';
+
+  // suggestion locks
+  ['lock-oncall','lock-contact'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.style.display=rd.canSeePII?'none':'block';
+  });
+
+  // welcome
+  document.getElementById('welcome-icon').textContent=role==='manager'?'🏆':'👤';
+  document.getElementById('welcome-title').textContent=`Welcome, ${name}!`;
+  document.getElementById('welcome-desc').textContent=role==='manager'
+    ?'You have full manager access — PII, on-call schedules, and all data.'
+    :'You have employee access. Some info is restricted to managers.';
+  document.getElementById('welcome-chips').innerHTML=[
+    'Remote work policy?','How does deployment work?','Status of JIRA-101?'
+  ].map(q=>`<span class="welcome-chip" onclick="sendSuggestion('${q}')">${q}</span>`).join('');
+
+  // KB: blur PII for employees
+  if(!rd.canSeePII){
+    document.getElementById('kb-content').innerHTML=
+      document.getElementById('kb-content').innerHTML
+        .replace(/it-support@\S+/gi,'i***@company.com')
+        .replace(/555-\d{3}-\d{4}/gi,'555-***-****');
+  }
+
+  renderHistory(); updateStats(); updateRTChart(); checkHealth();
+}
+
+// ══════════════════ SIDEBAR / PANEL TOGGLES ══════════════════
+function switchTab(tab){
+  const tabs=['suggestions','tickets','history','kb'];
+  document.querySelectorAll('.stab').forEach((t,i)=>{
+    t.classList.toggle('active',tabs[i]===tab);
+    document.getElementById(`panel-${tabs[i]}`).classList.toggle('active',tabs[i]===tab);
+  });
+}
+function toggleSidebar(){
+  sidebarOpen=!sidebarOpen;
+  document.getElementById('sidebar').classList.toggle('collapsed',!sidebarOpen);
+}
+function toggleRightPanel(){
+  rightOpen=!rightOpen;
+  document.getElementById('right-panel').classList.toggle('collapsed',!rightOpen);
+}
+
+// ══════════════════ THEME ══════════════════
+function toggleTheme(){
+  isDark=!isDark;
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  document.getElementById('theme-btn').textContent=isDark?'🌙':'☀️';
+}
+
+// ══════════════════ HEALTH ══════════════════
+async function checkHealth(){
+  const dot=document.getElementById('status-dot'),txt=document.getElementById('status-text');
+  const base=document.getElementById('api-base').value.trim();
+  document.getElementById('hint-url').textContent=base;
+  dot.className='status-dot'; txt.className=''; txt.textContent='checking…';
+  try{
+    const r=await fetch(`${base}/docs`,{signal:AbortSignal.timeout(4000)});
+    if(r.ok){dot.classList.add('online');txt.classList.add('online');txt.textContent='online';}
+    else throw new Error();
+  }catch{dot.classList.add('offline');txt.classList.add('offline');txt.textContent='offline';}
+}
+
+// ══════════════════ INPUT ══════════════════
+function onInputChange(el){
+  el.style.height='auto';
+  el.style.height=Math.min(el.scrollHeight,100)+'px';
+  const len=el.value.length;
+  const cc=document.getElementById('char-count');
+  cc.textContent=len>0?`${len}`:'';
+  cc.style.color=len>300?'var(--amber)':'var(--muted)';
+}
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}}
+function sendSuggestion(q){
+  document.getElementById('question-input').value=q;
+  sendMessage();
+}
+function handleLockedSuggestion(btn,q,reqRole){
+  if(currentUser&&currentUser.role!==reqRole){
+    hideWelcome(); addUserMessage(q); addBlockedMessage(q);
+    stats.blocked++;
+    addToHistory({q,route:null,blocked:true,ms:0});
+    updateStats(); return;
+  }
+  sendSuggestion(q);
+}
+
+// ══════════════════ SEND ══════════════════
+async function sendMessage(){
+  if(isLoading||!currentUser) return;
+  const input=document.getElementById('question-input');
+  const q=input.value.trim(); if(!q) return;
+  input.value=''; input.style.height='auto';
+  document.getElementById('char-count').textContent='';
+
+  hideWelcome(); addUserMessage(q);
+
+  if(isBlocked(q)){
+    addBlockedMessage(q); stats.blocked++;
+    addToHistory({q,route:null,blocked:true,ms:0});
+    updateStats(); return;
+  }
+
+  stats.count++; updateStats();
+  const typingId=addTyping(); setLoading(true);
+  const t0=Date.now();
+
+  const base=document.getElementById('api-base').value.trim();
+  const authorized=ROLES[currentUser.role].authorized;
+  const url=`${base}/ask-agent?question=${encodeURIComponent(q)}&authorized=${authorized}`;
+
+  try{
+    const res=await fetch(url,{signal:AbortSignal.timeout(30000)});
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data=await res.json();
+    const ms=Date.now()-t0;
+    removeTyping(typingId);
+    if(data.error){
+      addErrorMessage(`API error: ${data.error}`);
+      addToHistory({q,route:null,blocked:false,ms,answer:null});
+    } else {
+      addAgentMessage(data,ms);
+      if(data.route) stats[data.route]++;
+      responseTimes.push(ms);
+      if(responseTimes.length>12) responseTimes.shift();
+      updateRTChart();
+      addToHistory({q,route:data.route,blocked:false,ms,answer:data.answer,sources:data.sources,verification:data.verification});
+      updateStats();
+    }
+  }catch(err){
+    const ms=Date.now()-t0;
+    removeTyping(typingId);
+    addErrorMessage(err.name==='TimeoutError'
+      ?'Request timed out. Is your backend running?'
+      :`Cannot connect to ${base}. Run: uvicorn api:app --reload`);
+    addToHistory({q,route:null,blocked:false,ms,answer:null});
+  } finally{setLoading(false);}
+}
+
+function isBlocked(q){
+  if(!currentUser) return false;
+  const rd=ROLES[currentUser.role];
+  if(!rd.blockedTopics.length) return false;
+  const ql=q.toLowerCase();
+  return rd.blockedTopics.some(t=>ql.includes(t));
+}
+
+// ══════════════════ DOM HELPERS ══════════════════
+function hideWelcome(){const w=document.getElementById('welcome');if(w)w.remove();}
+function setLoading(v){isLoading=v;document.getElementById('send-btn').disabled=v;}
+function scrollBottom(){const m=document.getElementById('messages');m.scrollTop=m.scrollHeight;}
+
+function addUserMessage(text){
+  const role=currentUser?currentUser.role:'employee';
+  const init=currentUser?currentUser.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2):'U';
+  document.getElementById('messages').insertAdjacentHTML('beforeend',`
+    <div class="msg-row user">
+      <div class="msg-avatar user-${role}">${init}</div>
+      <div class="msg-body">
+        <div class="msg-bubble user ${role}">${escHtml(text)}</div>
+      </div>
+    </div>`);
+  scrollBottom();
+}
+
+function addBlockedMessage(q){
+  document.getElementById('messages').insertAdjacentHTML('beforeend',`
+    <div class="msg-row">
+      <div class="msg-avatar agent">IA</div>
+      <div class="msg-body">
+        <div class="msg-bubble blocked">
+          🔒 <strong>Access Restricted</strong><br/>
+          This information requires manager-level access. Your role (Employee) does not permit access to PII, on-call schedules, or sensitive contact details.<br/>
+          <span style="font-size:12px;color:var(--muted);margin-top:4px;display:block;">Contact your manager or HR if you need this information.</span>
+        </div>
+        <div class="msg-meta">
+          <span class="meta-tag role-emp">👤 employee</span>
+          <span class="meta-tag" style="background:rgba(239,68,68,0.08);color:var(--red);border:1px solid rgba(239,68,68,0.15);">🔒 blocked</span>
+        </div>
+      </div>
+    </div>`);
+  scrollBottom();
+}
+
+function addTyping(){
+  const id='t-'+Date.now();
+  document.getElementById('messages').insertAdjacentHTML('beforeend',`
+    <div class="msg-row" id="${id}">
+      <div class="msg-avatar agent">IA</div>
+      <div class="msg-body"><div class="msg-bubble agent"><div class="typing"><span></span><span></span><span></span></div></div></div>
+    </div>`);
+  scrollBottom(); return id;
+}
+function removeTyping(id){const el=document.getElementById(id);if(el)el.remove();}
+
+function addErrorMessage(text){
+  document.getElementById('messages').insertAdjacentHTML('beforeend',`
+    <div class="msg-row">
+      <div class="msg-avatar agent">IA</div>
+      <div class="msg-body"><div class="msg-bubble error">⚠️ ${escHtml(text)}</div></div>
+    </div>`);
+  scrollBottom();
+}
+
+function addAgentMessage(data, ms){
+  const role=currentUser?currentUser.role:'employee';
+  const msgId='msg-'+Date.now();
+
+  // pipeline trace
+  const toolOrRetrieval = data.route==='action'
+    ? `<div class="trace-step tool">⚙️ tool: ${data.tool_result?.tool||'–'}</div>`
+    : `<div class="trace-step retrieval">📚 retrieval</div>`;
+  const verStep = data.verification?.grounded
+    ? `<div class="trace-step verifier-pass">🛡 verified</div>`
+    : `<div class="trace-step verifier-fail">⚠️ unverified</div>`;
+  const retrySteps = data.retries>0
+    ? `<div class="trace-arrow">↺</div><div class="trace-step retrieval">retry #${data.retries}</div>`:'';
+
+  const traceHtml=`
+    <div class="pipeline-trace">
+      <div class="pipeline-trace-title">Agent Pipeline Trace</div>
+      <div class="trace-steps">
+        <div class="trace-step router">🔀 router → ${data.route}</div>
+        <div class="trace-arrow">→</div>
+        ${toolOrRetrieval}
+        ${retrySteps}
+        <div class="trace-arrow">→</div>
+        <div class="trace-step synthesizer">✍️ synthesizer</div>
+        <div class="trace-arrow">→</div>
+        ${verStep}
+      </div>
+      ${data.verification&&!data.verification.grounded&&data.verification.issues?.length?`
+        <div class="verifier-issues">
+          <div class="verifier-issues-title">⚠️ Verifier flagged issues</div>
+          ${data.verification.issues.map(i=>`<div class="verifier-issue-item">• ${escHtml(i)}</div>`).join('')}
+        </div>`:''
+      }
+    </div>`;
+
+  // meta tags
+  const routeClass=data.route==='action'?'route-action':'route-lookup';
+  const routeIcon=data.route==='action'?'⚙️':'📚';
+  let metaHtml=`<span class="meta-tag ${routeClass}">${routeIcon} ${data.route||'–'}</span>`;
+  metaHtml+=`<span class="meta-tag role-${role==='manager'?'mgr':'emp'}">${role==='manager'?'🏆 mgr':'👤 emp'}</span>`;
+  if(data.verification?.grounded) metaHtml+=`<span class="meta-tag verified">✅ grounded</span>`;
+  else if(data.verification) metaHtml+=`<span class="meta-tag unverified">⚠️ unverified</span>`;
+  if(data.pii_redacted) metaHtml+=`<span class="meta-tag pii">🔒 pii redacted</span>`;
+  if(data.tool_result?.tool) metaHtml+=`<span class="meta-tag tool">🔧 ${data.tool_result.tool}</span>`;
+  if(data.retries>0) metaHtml+=`<span class="meta-tag retry">↺ ${data.retries} retry</span>`;
+  metaHtml+=`<span class="meta-tag ms">⏱ ${ms}ms</span>`;
+
+  // sources
+  let sourcesHtml='';
+  if(data.sources&&data.sources.length){
+    const sid='src-'+Date.now();
+    sourcesHtml=`
+      <button class="sources-toggle" onclick="toggleSources('${sid}')">📄 ${data.sources.length} source${data.sources.length>1?'s':''} ▾</button>
+      <div class="sources-list" id="${sid}">
+        ${data.sources.map(s=>`<div class="source-item"><span class="source-line">L${s.line_number}</span>${escHtml(s.text)}</div>`).join('')}
+      </div>`;
+  }
+
+  document.getElementById('messages').insertAdjacentHTML('beforeend',`
+    <div class="msg-row" id="${msgId}">
+      <div class="msg-avatar agent">IA</div>
+      <div class="msg-body">
+        <div class="msg-bubble agent">${escHtml(data.answer)}</div>
+        ${traceHtml}
+        <div class="msg-meta">${metaHtml}</div>
+        ${sourcesHtml}
+        <div class="msg-actions">
+          <button class="msg-action-btn" onclick="copyAnswer('${msgId}')">📋 Copy</button>
+          <button class="msg-action-btn" onclick="shareAnswer('${msgId}')">↗ Share</button>
+        </div>
+      </div>
+    </div>`);
+
+  // store answer text for copy
+  document.getElementById(msgId).dataset.answer = data.answer;
+  scrollBottom();
+}
+
+function copyAnswer(msgId){
+  const el=document.getElementById(msgId);
+  const text=el.dataset.answer||'';
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=el.querySelector('.msg-action-btn');
+    btn.textContent='✅ Copied'; btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='📋 Copy';btn.classList.remove('copied');},2000);
+  });
+}
+
+function shareAnswer(msgId){
+  const el=document.getElementById(msgId);
+  const text=el.dataset.answer||'';
+  if(navigator.share){navigator.share({text});}
+  else{navigator.clipboard.writeText(text);showToast('Answer copied to clipboard');}
+}
+
+function toggleSources(id){document.getElementById(id).classList.toggle('open');}
+function scrollBottom(){document.getElementById('messages').scrollTop=9999;}
+
+// ══════════════════ HISTORY ══════════════════
+function addToHistory(entry){
+  history.unshift({...entry, id:Date.now(), starred:false});
+  renderHistory();
+}
+
+function filterHistory(){
+  const q=document.getElementById('hist-search').value.toLowerCase();
+  renderHistory(q);
+}
+
+function renderHistory(filter=''){
+  const list=document.getElementById('history-list');
+  const empty=document.getElementById('history-empty');
+  const clearBtn=document.getElementById('hist-clear-btn');
+  const filtered=filter?history.filter(h=>h.q.toLowerCase().includes(filter)):history;
+
+  if(!filtered.length){
+    list.style.display='none';
+    empty.style.display='flex';
+    empty.innerHTML=`<div class="history-empty-icon">${filter?'🔍':'🕐'}</div><div>${filter?'No matches':'No history yet'}</div><div style="font-size:11px;color:var(--muted);">${filter?'Try a different search':'Questions appear here'}</div>`;
+    clearBtn.style.display='none';
+    return;
+  }
+  empty.style.display='none';
+  list.style.display='block';
+  clearBtn.style.display=history.length?'block':'none';
+
+  list.innerHTML=filtered.map(h=>`
+    <div class="hist-item" onclick="replayHistory('${escAttr(h.q)}')">
+      <div class="hist-q">${escHtml(h.q)}</div>
+      <div class="hist-meta">
+        <span class="hist-time">${h.time||''}</span>
+        ${h.ms?`<span class="hist-ms">${h.ms}ms</span>`:''}
+        ${h.blocked?'<span class="hist-route blocked">blocked</span>'
+          :h.route?`<span class="hist-route ${h.route}">${h.route}</span>`:''}
+      </div>
+      <button class="hist-star ${h.starred?'starred':''}" onclick="toggleStar(event,${h.id})" title="Bookmark">★</button>
+    </div>`).join('');
+}
+
+function toggleStar(e, id){
+  e.stopPropagation();
+  const entry=history.find(h=>h.id===id);
+  if(!entry) return;
+  entry.starred=!entry.starred;
+  stats.starred=history.filter(h=>h.starred).length;
+  updateStats(); renderHistory(document.getElementById('hist-search').value.toLowerCase());
+  showToast(entry.starred?'⭐ Bookmarked':'Bookmark removed');
+}
+
+function replayHistory(q){
+  document.getElementById('question-input').value=q;
+  document.getElementById('question-input').focus();
+}
+
+function clearHistory(){
+  history=[]; stats.starred=0;
+  renderHistory(); updateStats();
+  showToast('History cleared');
+}
+
+// ══════════════════ STATS + RT CHART ══════════════════
+function updateStats(){
+  document.getElementById('stat-count').textContent=stats.count;
+  document.getElementById('stat-blocked').textContent=stats.blocked;
+  document.getElementById('stat-lookup').textContent=stats.lookup;
+  document.getElementById('stat-action').textContent=stats.action;
+  document.getElementById('stat-starred').textContent=stats.starred;
+}
+
+function updateRTChart(){
+  const bars=document.getElementById('rt-bars');
+  const avg=document.getElementById('rt-avg');
+  if(!responseTimes.length){
+    bars.innerHTML='<div style="font-size:11px;color:var(--muted);align-self:center;">No data yet</div>';
+    avg.textContent=''; return;
+  }
+  const maxT=Math.max(...responseTimes);
+  bars.innerHTML=responseTimes.map(t=>{
+    const h=Math.max(4,Math.round((t/maxT)*36));
+    const col=t<1000?'rgba(0,201,141,0.5)':t<3000?'rgba(245,158,11,0.5)':'rgba(239,68,68,0.5)';
+    return `<div class="rt-bar" style="height:${h}px;background:${col};" title="${t}ms"></div>`;
+  }).join('');
+  const a=Math.round(responseTimes.reduce((s,t)=>s+t,0)/responseTimes.length);
+  avg.textContent=`avg ${a}ms · last ${responseTimes.length} queries`;
+}
+
+// ══════════════════ EXPORT ══════════════════
+function openExport(){
+  if(!history.length){showToast('No conversation to export');return;}
+  document.getElementById('export-modal').classList.add('open');
+}
+function closeExport(){document.getElementById('export-modal').classList.remove('open');}
+
+function exportChat(fmt){
+  const name=currentUser?.name||'user';
+  const role=currentUser?.role||'employee';
+  const ts=new Date().toISOString().slice(0,16).replace('T',' ');
+  const items=history.filter(h=>h.answer).reverse();
+
+  let content='', filename='';
+  if(fmt==='json'){
+    content=JSON.stringify({exported:ts,user:name,role,conversation:items},null,2);
+    filename='intelliagent-export.json';
+  } else if(fmt==='txt'){
+    content=`IntelliAgent Conversation Export\nUser: ${name} (${role})\nExported: ${ts}\n${'─'.repeat(50)}\n\n`;
+    items.forEach(h=>{content+=`Q: ${h.q}\nA: ${h.answer}\nRoute: ${h.route||'–'} · ${h.ms}ms\n\n`;});
+    filename='intelliagent-export.txt';
+  } else {
+    content=`# IntelliAgent Conversation\n**User:** ${name} (${role})  \n**Exported:** ${ts}\n\n---\n\n`;
+    items.forEach(h=>{
+      content+=`### Q: ${h.q}\n**Answer:** ${h.answer}\n\n> Route: \`${h.route||'–'}\` · ${h.ms}ms`;
+      if(h.verification) content+=` · ${h.verification.grounded?'✅ grounded':'⚠️ unverified'}`;
+      content+='\n\n---\n\n';
+    });
+    filename='intelliagent-export.md';
+  }
+
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));
+  a.download=filename; a.click();
+  closeExport(); showToast(`Exported as ${filename}`);
+}
+
+// ══════════════════ TOAST ══════════════════
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// ══════════════════ UTILS ══════════════════
+function escHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+}
+function escAttr(s){return String(s).replace(/'/g,"\\'");}
+
+document.getElementById('api-base').addEventListener('input',function(){
+  document.getElementById('hint-url').textContent=this.value.trim();
+});
+</script>
+</body>
+</html>

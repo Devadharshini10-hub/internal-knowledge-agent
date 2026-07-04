@@ -1,0 +1,7 @@
+Our company uses FastAPI for backend services.
+Deployment happens via Docker and Kubernetes.
+HR policy allows 2 remote work days per week.
+Onboarding requires GitHub access approval.
+The engineering team uses GitHub Actions for CI/CD.
+Support tickets are handled through Slack channels.
+IT support can be reached at it-support@company.com or 555-867-5309.

@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+groq
+langgraph
+langchain
+langchain-core
+sentence-transformers
+faiss-cpu
+python-dotenv
+streamlit

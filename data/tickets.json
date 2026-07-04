@@ -1,0 +1,33 @@
+{
+  "tickets": {
+    "JIRA-101": {
+      "status": "In Progress",
+      "assignee": "Hema M",
+      "priority": "High",
+      "summary": "Fix login timeout bug in auth service",
+      "updated": "2026-06-16"
+    },
+    "JIRA-102": {
+      "status": "Open",
+      "assignee": "Rohidh Sakthivel",
+      "priority": "Medium",
+      "summary": "Add pagination to ticket list API",
+      "updated": "2026-06-14"
+    },
+    "JIRA-103": {
+      "status": "Done",
+      "assignee": "Dharshini",
+      "priority": "Low",
+      "summary": "Update README with deployment steps",
+      "updated": "2026-06-10"
+    }
+  },
+  "on_call": {
+    "current": "Hema M",
+    "schedule": [
+      { "date": "2026-06-18", "engineer": "Hema M" },
+      { "date": "2026-06-19", "engineer": "Rohidh Sakthivel" },
+      { "date": "2026-06-20", "engineer": "Dharshini" }
+    ]
+  }
+}
